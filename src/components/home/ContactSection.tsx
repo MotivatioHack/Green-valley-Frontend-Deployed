@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { Send, CheckCircle } from "lucide-react";
+import { Send, CheckCircle, Loader2, MapPin, Phone, Mail } from "lucide-react";
+import axios from "axios";
+import { toast } from "sonner";
+
+// Use the environment variable for your backend URL
+const API_URL = import.meta.env.VITE_API_URL;
 
 const ContactSection = () => {
   const [formData, setFormData] = useState({
@@ -9,6 +14,7 @@ const ContactSection = () => {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false); // New loading state
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -33,12 +39,32 @@ const ContactSection = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (validate()) {
-      setIsSubmitted(true);
-      setFormData({ name: "", flatNumber: "", message: "" });
-      setTimeout(() => setIsSubmitted(false), 5000);
+    if (!validate() || isSubmitting) return;
+
+    setIsSubmitting(true);
+
+    try {
+      // API call to your backend
+      const response = await axios.post(`${API_URL}/api/contact/send-sms`, formData);
+
+      if (response.data.success) {
+        setIsSubmitted(true);
+        toast.success(response.data.message);
+        setFormData({ name: "", flatNumber: "", message: "" });
+        // Automatically hide success message after 5 seconds
+        setTimeout(() => setIsSubmitted(false), 5000);
+      } else {
+        toast.error(response.data.message || "Something went wrong.");
+      }
+    } catch (error: any) {
+      console.error("Submission Error:", error);
+      toast.error(
+        error.response?.data?.message || "Unable to send message. Please check your connection."
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -53,7 +79,7 @@ const ContactSection = () => {
   };
 
   return (
-    <section className="section-alt py-16 md:py-24">
+    <section className="section-alt py-16 md:py-24" id="contact">
       <div className="section-padding">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start">
           {/* Left Content */}
@@ -69,39 +95,26 @@ const ContactSection = () => {
             </p>
 
             <div className="space-y-6">
-              <div>
-                <h3 className="font-semibold text-foreground mb-2">
-                  Society Office
-                </h3>
-                <p className="text-muted-foreground text-sm">
-                  Block A, Ground Floor
-                  <br />
-                  Green Valley Complex
-                  <br />
-                  Sector 15, New Delhi - 110001
-                </p>
+              <div className="flex items-start gap-4">
+                <MapPin className="w-5 h-5 text-primary mt-1" />
+                <div>
+                  <h3 className="font-semibold text-foreground">Society Office</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Block A, Ground Floor, Green Valley Complex<br />
+                    Sector 15, New Delhi - 110001
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <h3 className="font-semibold text-foreground mb-2">
-                  Contact Details
-                </h3>
-                <p className="text-muted-foreground text-sm">
-                  Phone: +91 11-2345-6789
-                  <br />
-                  Email: info@greenvalley.com
-                </p>
-              </div>
-
-              <div>
-                <h3 className="font-semibold text-foreground mb-2">
-                  Office Hours
-                </h3>
-                <p className="text-muted-foreground text-sm">
-                  Mon - Fri: 9:00 AM - 6:00 PM
-                  <br />
-                  Saturday: 10:00 AM - 2:00 PM
-                </p>
+              <div className="flex items-start gap-4">
+                <Phone className="w-5 h-5 text-primary mt-1" />
+                <div>
+                  <h3 className="font-semibold text-foreground">Contact Details</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Phone: +91 11-2345-6789<br />
+                    Email: info@greenvalley.com
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -115,16 +128,13 @@ const ContactSection = () => {
                   Message Sent!
                 </h3>
                 <p className="text-muted-foreground">
-                  Your message has been sent to the society office.
+                  Your message has been delivered to the society office phone.
                 </p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label
-                    htmlFor="name"
-                    className="block text-sm font-medium text-foreground mb-1.5"
-                  >
+                  <label htmlFor="name" className="block text-sm font-medium mb-1.5">
                     Full Name
                   </label>
                   <input
@@ -133,23 +143,16 @@ const ContactSection = () => {
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    placeholder="Enter your full name"
-                    className={`form-input ${
-                      errors.name ? "border-destructive" : ""
+                    placeholder="Enter your name"
+                    className={`form-input w-full p-3 rounded-lg border bg-background ${
+                      errors.name ? "border-destructive" : "border-input"
                     }`}
                   />
-                  {errors.name && (
-                    <p className="mt-1.5 text-sm text-destructive">
-                      {errors.name}
-                    </p>
-                  )}
+                  {errors.name && <p className="mt-1 text-xs text-destructive">{errors.name}</p>}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="flatNumber"
-                    className="block text-sm font-medium text-foreground mb-1.5"
-                  >
+                  <label htmlFor="flatNumber" className="block text-sm font-medium mb-1.5">
                     Flat Number
                   </label>
                   <input
@@ -159,22 +162,15 @@ const ContactSection = () => {
                     value={formData.flatNumber}
                     onChange={handleChange}
                     placeholder="e.g., A-101"
-                    className={`form-input ${
-                      errors.flatNumber ? "border-destructive" : ""
+                    className={`form-input w-full p-3 rounded-lg border bg-background ${
+                      errors.flatNumber ? "border-destructive" : "border-input"
                     }`}
                   />
-                  {errors.flatNumber && (
-                    <p className="mt-1.5 text-sm text-destructive">
-                      {errors.flatNumber}
-                    </p>
-                  )}
+                  {errors.flatNumber && <p className="mt-1 text-xs text-destructive">{errors.flatNumber}</p>}
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="message"
-                    className="block text-sm font-medium text-foreground mb-1.5"
-                  >
+                  <label htmlFor="message" className="block text-sm font-medium mb-1.5">
                     Message
                   </label>
                   <textarea
@@ -184,20 +180,29 @@ const ContactSection = () => {
                     value={formData.message}
                     onChange={handleChange}
                     placeholder="Type your message here..."
-                    className={`form-input resize-none ${
-                      errors.message ? "border-destructive" : ""
+                    className={`form-input w-full p-3 rounded-lg border bg-background resize-none ${
+                      errors.message ? "border-destructive" : "border-input"
                     }`}
                   />
-                  {errors.message && (
-                    <p className="mt-1.5 text-sm text-destructive">
-                      {errors.message}
-                    </p>
-                  )}
+                  {errors.message && <p className="mt-1 text-xs text-destructive">{errors.message}</p>}
                 </div>
 
-                <button type="submit" className="btn-primary w-full">
-                  <Send className="w-4 h-4 mr-2" />
-                  Send Message
+                <button 
+                  type="submit" 
+                  className="btn-primary w-full flex items-center justify-center py-3 rounded-lg transition-all disabled:opacity-50"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      Send Message
+                    </>
+                  )}
                 </button>
               </form>
             )}
